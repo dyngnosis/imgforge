@@ -9,6 +9,7 @@ const { exec }      = require('child_process');
 const path          = require('path');
 const fs            = require('fs');
 const { v4: uuidv4 } = require('uuid');
+const { formatTag } = require('./helpers/tagFormatter');
 
 // ---------------------------------------------------------------------------
 // Config
@@ -53,6 +54,18 @@ db.exec(`
     status     TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
+`);
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    image_id INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    user_id  INTEGER NOT NULL,
+    name     TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_tags_image_id ON tags(image_id);
+  CREATE INDEX IF NOT EXISTS idx_tags_name ON tags(name);
 `);
 
 // Seed admin user on first run
@@ -184,10 +197,51 @@ app.post('/logout', (req, res) => {
 // Gallery
 // ---------------------------------------------------------------------------
 app.get('/gallery', requireAuth, (req, res) => {
-  const images = db.prepare(
-    'SELECT * FROM images WHERE user_id = ? ORDER BY uploaded_at DESC'
+  const tagFilter = req.query.tag || '';
+  let images;
+  if (tagFilter) {
+    images = db.prepare(
+      'SELECT i.* FROM images i JOIN tags t ON t.image_id = i.id WHERE i.user_id = ? AND t.name = ? ORDER BY i.uploaded_at DESC'
+    ).all(req.session.userId, tagFilter);
+  } else {
+    images = db.prepare('SELECT * FROM images WHERE user_id = ? ORDER BY uploaded_at DESC')
+               .all(req.session.userId);
+  }
+  // Attach tags to each image
+  const getTagsStmt = db.prepare('SELECT * FROM tags WHERE image_id = ? ORDER BY id');
+  images.forEach(img => { img.tags = getTagsStmt.all(img.id); });
+
+  // All tags for sidebar filter
+  const allTags = db.prepare(
+    'SELECT name, COUNT(*) as cnt FROM tags WHERE user_id = ? GROUP BY name ORDER BY cnt DESC LIMIT 30'
   ).all(req.session.userId);
-  res.render('gallery', { images, user: req.session, message: req.query.message || null, error: req.query.error || null });
+
+  res.render('gallery', { images, allTags, tagFilter, formatTag, user: req.session, message: req.query.message || null, error: req.query.error || null });
+});
+
+// ---------------------------------------------------------------------------
+// Tag CRUD
+// ---------------------------------------------------------------------------
+app.post('/images/:id/tags', requireAuth, (req, res) => {
+  const image = db.prepare('SELECT * FROM images WHERE id = ? AND user_id = ?')
+                  .get(req.params.id, req.session.userId);
+  if (!image) return res.status(404).json({ error: 'Image not found' });
+
+  const rawTags = (req.body.tags || '').split(',')
+    .map(t => t.trim())
+    .filter(t => t.length > 0 && t.length <= 64)
+    .slice(0, 10);
+
+  const insert = db.prepare('INSERT OR IGNORE INTO tags (image_id, user_id, name) VALUES (?, ?, ?)');
+  rawTags.forEach(name => insert.run(image.id, req.session.userId, name));
+
+  res.json({ ok: true, count: rawTags.length });
+});
+
+app.delete('/images/:imageId/tags/:tagId', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM tags WHERE id = ? AND user_id = ?')
+    .run(req.params.tagId, req.session.userId);
+  res.json({ ok: true });
 });
 
 // ---------------------------------------------------------------------------
