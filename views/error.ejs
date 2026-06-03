@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Error — Imgforge</title>
+  <%- include('partials/head') %>
+</head>
+<body>
+<%- include('partials/navbar') %>
+<div class="container">
+  <div class="row justify-content-center mt-5">
+    <div class="col-md-6 text-center">
+      <i class="bi bi-exclamation-triangle-fill text-danger" style="font-size:4rem"></i>
+      <h3 class="mt-3">Oops!</h3>
+      <p class="text-muted lead"><%= message %></p>
+      <a href="/gallery" class="btn btn-primary"><i class="bi bi-house"></i> Back to Gallery</a>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>
+</body>
+</html>

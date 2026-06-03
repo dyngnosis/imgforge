@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Login — Imgforge</title>
+  <%- include('partials/head') %>
+</head>
+<body>
+<%- include('partials/navbar') %>
+<div class="container">
+  <div class="row justify-content-center mt-4">
+    <div class="col-md-4">
+      <div class="card shadow-sm">
+        <div class="card-body p-4">
+          <h4 class="card-title mb-4 text-center"><i class="bi bi-image-fill text-primary"></i> Imgforge</h4>
+          <h5 class="mb-3">Sign in</h5>
+          <% if (error) { %>
+            <div class="alert alert-danger"><i class="bi bi-exclamation-triangle-fill"></i> <%= error %></div>
+          <% } %>
+          <form method="POST" action="/login">
+            <div class="mb-3">
+              <label class="form-label">Username</label>
+              <input type="text" name="username" class="form-control" required autofocus />
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Password</label>
+              <input type="password" name="password" class="form-control" required />
+            </div>
+            <button type="submit" class="btn btn-primary w-100">
+              <i class="bi bi-box-arrow-in-right"></i> Login
+            </button>
+          </form>
+          <hr />
+          <p class="text-center mb-0 small">Don't have an account? <a href="/register">Register here</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>
+</body>
+</html>

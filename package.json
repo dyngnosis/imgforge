@@ -1,0 +1,21 @@
+{
+  "name": "imgforge",
+  "version": "1.0.0",
+  "description": "Image upload and processing service — CWE-78 educational demo",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^9.4.3",
+    "ejs": "^3.1.9",
+    "express": "^4.18.2",
+    "express-session": "^1.17.3",
+    "multer": "^1.4.5-lts.1",
+    "uuid": "^9.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

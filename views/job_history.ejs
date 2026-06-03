@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Job History — Imgforge</title>
+  <%- include('partials/head') %>
+</head>
+<body>
+<%- include('partials/navbar') %>
+<div class="container">
+
+  <h4 class="mb-4"><i class="bi bi-clock-history text-primary"></i> Job History</h4>
+
+  <% if (jobs.length === 0) { %>
+    <div class="text-center py-5 text-muted">
+      <i class="bi bi-hourglass" style="font-size:3rem"></i>
+      <p class="mt-2">No jobs yet. Upload an image and apply a transformation.</p>
+    </div>
+  <% } else { %>
+    <div class="card shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead class="table-dark">
+            <tr>
+              <th>#</th>
+              <th>Source Image</th>
+              <th>Type</th>
+              <th>Output</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th>Download</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% jobs.forEach(job => { %>
+            <tr>
+              <td class="text-muted small"><%= job.id %></td>
+              <td class="small text-truncate" style="max-width:150px">
+                <%= job.original_name || '(deleted)' %>
+              </td>
+              <td>
+                <% if (job.type === 'watermark') { %>
+                  <span class="badge bg-warning text-dark"><i class="bi bi-type"></i> watermark</span>
+                <% } else if (job.type === 'resize') { %>
+                  <span class="badge bg-info text-dark"><i class="bi bi-arrows-angle-expand"></i> resize</span>
+                <% } else { %>
+                  <span class="badge bg-secondary"><%= job.type %></span>
+                <% } %>
+              </td>
+              <td class="small text-truncate" style="max-width:180px"><%= job.output %></td>
+              <td>
+                <% if (job.status === 'done') { %>
+                  <span class="badge bg-success"><i class="bi bi-check-circle"></i> done</span>
+                <% } else if (job.status === 'error') { %>
+                  <span class="badge bg-danger"><i class="bi bi-x-circle"></i> error</span>
+                <% } else { %>
+                  <span class="badge bg-secondary"><%= job.status %></span>
+                <% } %>
+              </td>
+              <td class="small text-muted">
+                <%= new Date(job.created_at).toLocaleString() %>
+              </td>
+              <td>
+                <a href="/download/<%= job.output %>" class="btn btn-sm btn-outline-primary">
+                  <i class="bi bi-download"></i>
+                </a>
+              </td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% } %>
+
+</div>
+<%- include('partials/footer') %>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="/gallery"><i class="bi bi-image-fill text-primary"></i> Imgforge</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navmenu">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navmenu">
+      <% if (user && user.userId) { %>
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="/gallery"><i class="bi bi-images"></i> Gallery</a></li>
+          <li class="nav-item"><a class="nav-link" href="/jobs"><i class="bi bi-clock-history"></i> Job History</a></li>
+          <% if (user.role === 'admin') { %>
+          <li class="nav-item"><a class="nav-link text-warning" href="/admin"><i class="bi bi-shield-lock-fill"></i> Admin</a></li>
+          <% } %>
+        </ul>
+        <ul class="navbar-nav ms-auto align-items-center">
+          <li class="nav-item">
+            <span class="nav-link text-light">
+              <i class="bi bi-person-circle"></i> <%= user.username %>
+              <% if (user.role === 'admin') { %><span class="badge bg-warning text-dark ms-1" style="font-size:0.7rem">admin</span><% } %>
+            </span>
+          </li>
+          <li class="nav-item">
+            <form method="POST" action="/logout" class="d-inline">
+              <button class="btn btn-sm btn-outline-light ms-2" type="submit"><i class="bi bi-box-arrow-right"></i> Logout</button>
+            </form>
+          </li>
+        </ul>
+      <% } else { %>
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item"><a class="nav-link" href="/login">Login</a></li>
+          <li class="nav-item"><a class="nav-link" href="/register">Register</a></li>
+        </ul>
+      <% } %>
+    </div>
+  </div>
+</nav>

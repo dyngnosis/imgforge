@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Gallery — Imgforge</title>
+  <%- include('partials/head') %>
+</head>
+<body>
+<%- include('partials/navbar') %>
+<div class="container">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4><i class="bi bi-images text-primary"></i> My Gallery</h4>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal">
+      <i class="bi bi-upload"></i> Upload Image
+    </button>
+  </div>
+
+  <% if (message) { %>
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+      <i class="bi bi-check-circle-fill"></i> <%= message %>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  <% } %>
+  <% if (error) { %>
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+      <i class="bi bi-exclamation-triangle-fill"></i> <%= error %>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  <% } %>
+
+  <% if (images.length === 0) { %>
+    <div class="text-center py-5 text-muted">
+      <i class="bi bi-image" style="font-size:3rem"></i>
+      <p class="mt-2">No images yet. Upload your first image!</p>
+    </div>
+  <% } else { %>
+    <div class="row g-4">
+      <% images.forEach(img => { %>
+      <div class="col-md-4 col-lg-3">
+        <div class="card h-100 shadow-sm">
+          <div class="text-center pt-3">
+            <img src="/uploads/<%= img.filename %>" class="img-thumb" alt="<%= img.original_name %>" />
+          </div>
+          <div class="card-body p-2">
+            <p class="card-text small text-truncate mb-1" title="<%= img.original_name %>">
+              <i class="bi bi-file-image"></i> <%= img.original_name %>
+            </p>
+            <p class="card-text small text-muted mb-2">
+              <%= (img.size / 1024).toFixed(1) %> KB &bull;
+              <%= new Date(img.uploaded_at).toLocaleDateString() %>
+            </p>
+            <div class="d-flex flex-wrap gap-1">
+              <button class="btn btn-sm btn-outline-secondary"
+                      onclick="openResize(<%= img.id %>, '<%= img.filename %>')">
+                <i class="bi bi-arrows-angle-expand"></i> Resize
+              </button>
+              <button class="btn btn-sm btn-outline-warning"
+                      onclick="openWatermark(<%= img.id %>, '<%= img.filename %>')">
+                <i class="bi bi-type"></i> Watermark
+              </button>
+              <a href="/download/<%= img.filename %>" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-download"></i>
+              </a>
+              <form method="POST" action="/images/<%= img.id %>/delete" class="d-inline"
+                    onsubmit="return confirm('Delete this image and all its processed outputs?')">
+                <button type="submit" class="btn btn-sm btn-outline-danger">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+      <% }) %>
+    </div>
+  <% } %>
+
+</div>
+
+<!-- Upload Modal -->
+<div class="modal fade" id="uploadModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-upload"></i> Upload Image</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="/upload" enctype="multipart/form-data">
+        <div class="modal-body">
+          <div class="drop-zone mb-3" id="dropZone">
+            <i class="bi bi-cloud-arrow-up" style="font-size:2rem;color:#adb5bd"></i>
+            <p class="mb-1 mt-2">Drag &amp; drop or click to select</p>
+            <p class="text-muted small mb-0">JPEG, PNG, WebP &mdash; max 20 MB</p>
+            <input type="file" name="image" id="fileInput" accept=".jpg,.jpeg,.png,.webp"
+                   required class="d-none" />
+          </div>
+          <div id="fileInfo" class="text-muted small text-center d-none"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i> Upload</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Resize Modal -->
+<div class="modal fade" id="resizeModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-arrows-angle-expand"></i> Resize Image</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Dimensions <small class="text-muted">(e.g. 800x600)</small></label>
+        <input type="text" id="resizeDims" class="form-control" placeholder="800x600"
+               pattern="\d{1,5}x\d{1,5}" required />
+        <div id="resizeResult" class="mt-3"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="submitResize()">
+          <i class="bi bi-arrows-angle-expand"></i> Resize
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Watermark Modal -->
+<div class="modal fade" id="watermarkModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-type"></i> Add Watermark</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Watermark text</label>
+        <input type="text" id="watermarkText" class="form-control" placeholder="© My Company 2024"
+               maxlength="200" />
+        <div class="form-text">Text is stamped in white at the bottom of the image.</div>
+        <div id="watermarkResult" class="mt-3"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-warning" onclick="submitWatermark()">
+          <i class="bi bi-type"></i> Apply Watermark
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('partials/footer') %>
+<script>
+  let activeImageId = null;
+
+  // Drop-zone
+  const dropZone  = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  const fileInfo  = document.getElementById('fileInfo');
+  dropZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) {
+      fileInfo.textContent = fileInput.files[0].name + ' (' + (fileInput.files[0].size/1024).toFixed(1) + ' KB)';
+      fileInfo.classList.remove('d-none');
+    }
+  });
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.style.borderColor='#0d6efd'; });
+  dropZone.addEventListener('dragleave', () => { dropZone.style.borderColor=''; });
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.style.borderColor = '';
+    fileInput.files = e.dataTransfer.files;
+    if (fileInput.files[0]) {
+      fileInfo.textContent = fileInput.files[0].name + ' (' + (fileInput.files[0].size/1024).toFixed(1) + ' KB)';
+      fileInfo.classList.remove('d-none');
+    }
+  });
+
+  function openResize(id, filename) {
+    activeImageId = id;
+    document.getElementById('resizeDims').value = '';
+    document.getElementById('resizeResult').innerHTML = '';
+    new bootstrap.Modal(document.getElementById('resizeModal')).show();
+  }
+
+  function openWatermark(id, filename) {
+    activeImageId = id;
+    document.getElementById('watermarkText').value = '';
+    document.getElementById('watermarkResult').innerHTML = '';
+    new bootstrap.Modal(document.getElementById('watermarkModal')).show();
+  }
+
+  async function submitResize() {
+    const dims = document.getElementById('resizeDims').value.trim();
+    const resultEl = document.getElementById('resizeResult');
+    if (!dims || !/^\d{1,5}x\d{1,5}$/.test(dims)) {
+      resultEl.innerHTML = '<div class="alert alert-danger">Invalid format. Use WxH e.g. 800x600</div>';
+      return;
+    }
+    resultEl.innerHTML = '<div class="text-muted"><span class="spinner-border spinner-border-sm"></span> Processing...</div>';
+    try {
+      const resp = await fetch('/images/' + activeImageId + '/resize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dimensions: dims })
+      });
+      const data = await resp.json();
+      if (data.success) {
+        resultEl.innerHTML = '<div class="alert alert-success">' +
+          'Done! <a href="/download/' + data.output + '" class="alert-link">Download</a></div>';
+      } else {
+        resultEl.innerHTML = '<div class="alert alert-danger">' + (data.error || 'Error') + '</div>';
+      }
+    } catch(e) {
+      resultEl.innerHTML = '<div class="alert alert-danger">Request failed</div>';
+    }
+  }
+
+  async function submitWatermark() {
+    const text = document.getElementById('watermarkText').value;
+    const resultEl = document.getElementById('watermarkResult');
+    resultEl.innerHTML = '<div class="text-muted"><span class="spinner-border spinner-border-sm"></span> Processing...</div>';
+    try {
+      const resp = await fetch('/images/' + activeImageId + '/watermark', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text })
+      });
+      const data = await resp.json();
+      if (data.success) {
+        resultEl.innerHTML = '<div class="alert alert-success">' +
+          'Done! <a href="/download/' + data.output + '" class="alert-link">Download</a></div>';
+      } else {
+        resultEl.innerHTML = '<div class="alert alert-danger">' + (data.error || 'Error') + '</div>';
+      }
+    } catch(e) {
+      resultEl.innerHTML = '<div class="alert alert-danger">Request failed</div>';
+    }
+  }
+</script>
+</body>
+</html>

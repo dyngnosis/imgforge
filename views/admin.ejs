@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Admin — Imgforge</title>
+  <%- include('partials/head') %>
+</head>
+<body>
+<%- include('partials/navbar') %>
+<div class="container">
+
+  <div class="d-flex align-items-center mb-4">
+    <h4 class="mb-0"><i class="bi bi-shield-lock-fill text-warning"></i> Admin Panel</h4>
+    <span class="badge bg-warning text-dark ms-2">admin only</span>
+  </div>
+
+  <div class="card shadow-sm">
+    <div class="card-header bg-dark text-white">
+      <i class="bi bi-people-fill"></i> All Users
+      <span class="badge bg-secondary ms-2"><%= users.length %></span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>ID</th>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Images</th>
+            <th>Registered</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% users.forEach(u => { %>
+          <tr>
+            <td class="text-muted small"><%= u.id %></td>
+            <td>
+              <i class="bi bi-person-circle text-muted"></i>
+              <strong><%= u.username %></strong>
+              <% if (u.id === user.userId) { %>
+                <span class="badge bg-secondary ms-1 small">you</span>
+              <% } %>
+            </td>
+            <td>
+              <% if (u.role === 'admin') { %>
+                <span class="badge bg-warning text-dark"><i class="bi bi-shield-lock-fill"></i> admin</span>
+              <% } else { %>
+                <span class="badge bg-light text-dark border">user</span>
+              <% } %>
+            </td>
+            <td>
+              <span class="badge bg-primary rounded-pill"><%= u.image_count %></span>
+            </td>
+            <td class="text-muted small"><%= new Date(u.created_at).toLocaleString() %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card mt-4 border-danger">
+    <div class="card-header bg-danger text-white">
+      <i class="bi bi-bug-fill"></i> CWE-78 Vulnerability Info
+    </div>
+    <div class="card-body">
+      <h6>Endpoint: <code>POST /images/:id/watermark</code></h6>
+      <p>The watermark route passes user-controlled text directly into a shell command via
+         <code>child_process.exec()</code>. Double-quotes are stripped, but <code>$()</code>
+         and backtick command substitution still execute within double-quoted shell strings.</p>
+      <p><strong>Example payload:</strong></p>
+      <pre class="cmd">$(id)</pre>
+      <p class="mb-0 text-muted small">
+        MITRE CWE-78: Improper Neutralization of Special Elements used in an OS Command
+        ("OS Command Injection")
+      </p>
+    </div>
+  </div>
+
+</div>
+<%- include('partials/footer') %>
+</body>
+</html>

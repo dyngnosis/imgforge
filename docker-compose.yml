@@ -1,0 +1,18 @@
+version: '3.9'
+
+services:
+  imgforge:
+    build: .
+    ports:
+      - "3001:3001"
+    volumes:
+      - imgforge_data:/data
+    environment:
+      - PORT=3001
+      - DATA_DIR=/data
+      - NODE_ENV=production
+      - SESSION_SECRET=change-me-in-production-use-a-long-random-string
+    restart: unless-stopped
+
+volumes:
+  imgforge_data:
