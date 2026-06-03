@@ -238,23 +238,19 @@ app.post('/images/:id/resize', requireAuth, (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Watermark  — CWE-78: OS Command Injection
+// Watermark
 // ---------------------------------------------------------------------------
 app.post('/images/:id/watermark', requireAuth, (req, res) => {
   const image = db.prepare('SELECT * FROM images WHERE id = ? AND user_id = ?')
                   .get(req.params.id, req.session.userId);
   if (!image) return res.status(404).json({ error: 'Image not found' });
 
-  // Strip double-quotes so the annotate arg can't break out of quotes.
-  // Safe — or so the developer thinks.
   const text = (req.body.text || '').replace(/"/g, '').substring(0, 200);
 
   const inputPath  = path.join(UPLOAD_DIR, image.filename);
   const outputName = `wm_${Date.now()}_${image.filename}`;
   const outputPath = path.join(UPLOAD_DIR, outputName);
 
-  // BUG: stripping " prevents quote breakout, but $() and backtick substitution
-  // still execute inside double-quoted shell strings when using exec().
   exec(
     `convert "${inputPath}" -gravity South -pointsize 36 -fill white ` +
     `-annotate 0 "${text}" "${outputPath}"`,

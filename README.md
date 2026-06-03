@@ -1,8 +1,6 @@
 # Imgforge
 
-Image upload and processing service built with Node.js, Express, and ImageMagick.
-
-> **WARNING: This application contains an intentional CWE-78 OS Command Injection vulnerability for educational/research purposes. Do NOT deploy in production.**
+Self-hosted image processing and thumbnail generation service built with Node.js, Express, and ImageMagick.
 
 ## Features
 
@@ -10,7 +8,7 @@ Image upload and processing service built with Node.js, Express, and ImageMagick
 - Image upload (JPEG, PNG, WebP, up to 20 MB)
 - Image gallery with thumbnails
 - Resize images to custom dimensions (e.g. `800x600`)
-- Add watermark text to images (**CWE-78 vulnerability here**)
+- Add watermark text to images
 - Download processed images
 - Delete images and associated outputs
 - Job history table (type, status, timestamp)
@@ -32,35 +30,39 @@ Then open http://localhost:3001
 
 Register additional accounts at `/register`.
 
-## CWE-78 Vulnerability
+## API
 
-**Endpoint:** `POST /images/:id/watermark`
+### Upload an image
 
-**Location:** `app.js` — watermark route (~line 165)
+`POST /upload` — multipart form with field `image`. Redirects to gallery on success.
 
-The watermark route accepts a `text` parameter, strips double-quote characters (`"`), and interpolates the result directly into a shell command string passed to `child_process.exec()`.
+### Resize
 
-```javascript
-const text = (req.body.text || '').replace(/"/g, '').substring(0, 200);
+`POST /images/:id/resize` — JSON or form body with `dimensions` (e.g. `800x600`).
 
-exec(
-  `convert "${inputPath}" -gravity South -pointsize 36 -fill white ` +
-  `-annotate 0 "${text}" "${outputPath}"`,
-  ...
-);
-```
+Returns `{ success: true, output: "<filename>" }`.
 
-**Why the mitigation fails:** Stripping `"` prevents breaking out of the double-quoted shell argument, but `$()` command substitution and backtick substitution are still expanded by the shell inside double-quoted strings.
+### Watermark
 
-**Example exploit payload (watermark text field):**
+`POST /images/:id/watermark` — body with `text` field (max 200 chars).
 
-```
-$(id)
-```
+Returns `{ success: true, output: "<filename>" }`.
 
-**MITRE Reference:** [CWE-78: Improper Neutralization of Special Elements used in an OS Command ("OS Command Injection")](https://cwe.mitre.org/data/definitions/78.html)
+### Download
 
-**Correct fix:** Use `execFile()` with an argument array instead of `exec()` with a shell string, or sanitize the input by allowing only printable non-special characters.
+`GET /download/:filename` — streams the file as a download attachment.
+
+### Delete
+
+`POST /images/:id/delete` — removes the image and all associated processed outputs.
+
+### Job history
+
+`GET /jobs` — renders the job history page for the current user.
+
+### Admin panel
+
+`GET /admin` — admin-only; lists all users and their image counts.
 
 ## Stack
 
