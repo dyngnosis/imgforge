@@ -9,11 +9,30 @@
 <div class="container">
 
   <div class="d-flex justify-content-between align-items-center mb-3">
-    <h4><i class="bi bi-images text-primary"></i> My Gallery</h4>
+    <h4>
+      <i class="bi bi-images text-primary"></i> My Gallery
+      <% if (tagFilter) { %>
+        <span class="badge bg-secondary ms-2">#<%= tagFilter %></span>
+        <a href="/gallery" class="btn btn-sm btn-outline-secondary ms-1">
+          <i class="bi bi-x"></i> Clear filter
+        </a>
+      <% } %>
+    </h4>
     <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal">
       <i class="bi bi-upload"></i> Upload Image
     </button>
   </div>
+
+  <% if (allTags && allTags.length) { %>
+  <div class="mb-3">
+    <span class="text-muted small me-1">Filter by tag:</span>
+    <% allTags.forEach(function(t) { %>
+      <a href="/gallery?tag=<%= encodeURIComponent(t.name) %>" class="text-decoration-none">
+        <%- formatTag(t.name) %><span class="badge bg-light text-dark border me-1" style="font-size:.7rem"><%= t.cnt %></span>
+      </a>
+    <% }); %>
+  </div>
+  <% } %>
 
   <% if (message) { %>
     <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -49,6 +68,22 @@
               <%= (img.size / 1024).toFixed(1) %> KB &bull;
               <%= new Date(img.uploaded_at).toLocaleDateString() %>
             </p>
+            <!-- Tags for this image -->
+            <div class="mt-1 mb-1">
+              <% if (img.tags && img.tags.length) { %>
+                <% img.tags.forEach(function(tag) { %>
+                  <a href="/gallery?tag=<%= encodeURIComponent(tag.name) %>" class="text-decoration-none">
+                    <%- formatTag(tag.name) %>
+                  </a>
+                <% }); %>
+              <% } %>
+            </div>
+            <!-- Add tags form -->
+            <form class="d-flex gap-1 mt-1 mb-2" onsubmit="addTags(event, <%= img.id %>)">
+              <input type="text" class="form-control form-control-sm"
+                     placeholder="tag1, tag2" id="tags-<%= img.id %>">
+              <button class="btn btn-sm btn-outline-secondary">Tag</button>
+            </form>
             <div class="d-flex flex-wrap gap-1">
               <button class="btn btn-sm btn-outline-secondary"
                       onclick="openResize(<%= img.id %>, '<%= img.filename %>')">
@@ -156,6 +191,16 @@
 
 <%- include('partials/footer') %>
 <script>
+  function addTags(e, imageId) {
+    e.preventDefault();
+    const val = document.getElementById('tags-' + imageId).value;
+    fetch('/images/' + imageId + '/tags', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: 'tags=' + encodeURIComponent(val)
+    }).then(() => location.reload());
+  }
+
   let activeImageId = null;
 
   // Drop-zone
