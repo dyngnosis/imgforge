@@ -44,6 +44,18 @@ db.exec(`
     uploaded_at   DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
+  CREATE TABLE IF NOT EXISTS image_metadata (
+    id           INTEGER PRIMARY KEY,
+    image_id     INTEGER UNIQUE,
+    camera_make  TEXT,
+    camera_model TEXT,
+    date_taken   TEXT,
+    software     TEXT,
+    gps_lat      REAL,
+    gps_lon      REAL,
+    FOREIGN KEY (image_id) REFERENCES images(id) ON DELETE CASCADE
+  );
+
   CREATE TABLE IF NOT EXISTS jobs (
     id         INTEGER PRIMARY KEY,
     user_id    INTEGER,
@@ -201,9 +213,35 @@ app.post('/upload', requireAuth, (req, res) => {
     if (!req.file) {
       return res.redirect('/gallery?error=No+file+selected');
     }
-    db.prepare(
+    const info = db.prepare(
       'INSERT INTO images (user_id, filename, original_name, size) VALUES (?, ?, ?, ?)'
     ).run(req.session.userId, req.file.filename, req.file.originalname, req.file.size);
+
+    const imageId  = info.lastInsertRowid;
+    const filePath = path.join(UPLOAD_DIR, req.file.filename);
+
+    // Extract EXIF metadata via exiftool if available; fall back gracefully
+    exec(`exiftool -json -Make -Model -DateTimeOriginal -Software -GPSLatitude -GPSLongitude "${filePath}"`, (exifErr, stdout) => {
+      if (!exifErr && stdout) {
+        try {
+          const tags = JSON.parse(stdout)[0] || {};
+          db.prepare(`
+            INSERT OR IGNORE INTO image_metadata
+              (image_id, camera_make, camera_model, date_taken, software, gps_lat, gps_lon)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            imageId,
+            tags.Make        || null,
+            tags.Model       || null,
+            tags.DateTimeOriginal || null,
+            tags.Software    || null,
+            tags.GPSLatitude  != null ? parseFloat(tags.GPSLatitude)  : null,
+            tags.GPSLongitude != null ? parseFloat(tags.GPSLongitude) : null
+          );
+        } catch (_) { /* non-fatal: metadata is optional */ }
+      }
+    });
+
     res.redirect('/gallery?message=Image+uploaded+successfully');
   });
 });
@@ -296,6 +334,54 @@ app.post('/images/:id/delete', requireAuth, (req, res) => {
   db.prepare('DELETE FROM images WHERE id = ?').run(image.id);
 
   res.redirect('/gallery?message=Image+deleted');
+});
+
+// ---------------------------------------------------------------------------
+// Metadata search
+// ---------------------------------------------------------------------------
+app.get('/search/metadata', requireAuth, (req, res) => {
+  const field = (req.query.field || '').trim();
+  const q     = (req.query.q     || '').trim();
+
+  const metadataFields = ['camera_make', 'camera_model', 'date_taken', 'software'];
+
+  if (!field && !q) {
+    return res.render('metadata_search', {
+      user: req.session,
+      results: null,
+      field: '',
+      q: '',
+      metadataFields
+    });
+  }
+
+  if (!field) {
+    return res.render('metadata_search', {
+      user: req.session,
+      results: [],
+      field,
+      q,
+      metadataFields,
+      error: 'Please select a metadata field to search.'
+    });
+  }
+
+  const rows = db.prepare(
+    `SELECT i.id, i.filename, i.original_name, i.uploaded_at,
+            m.${field} AS matched_field
+     FROM images i
+     JOIN image_metadata m ON m.image_id = i.id
+     WHERE i.user_id = ?
+       AND m.${field} LIKE ?`
+  ).all(req.session.userId, `%${q}%`);
+
+  res.render('metadata_search', {
+    user: req.session,
+    results: rows,
+    field,
+    q,
+    metadataFields
+  });
 });
 
 // ---------------------------------------------------------------------------
