@@ -9,6 +9,7 @@ const { exec }      = require('child_process');
 const path          = require('path');
 const fs            = require('fs');
 const { v4: uuidv4 } = require('uuid');
+const { requireApiKey } = require('./middleware/apiAuth');
 
 // ---------------------------------------------------------------------------
 // Config
@@ -51,6 +52,15 @@ db.exec(`
     type       TEXT,
     output     TEXT,
     status     TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS api_keys (
+    id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL,
+    key        TEXT UNIQUE NOT NULL,
+    label      TEXT,
+    revoked    INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 `);
@@ -310,6 +320,79 @@ app.get('/jobs', requireAuth, (req, res) => {
     ORDER BY j.created_at DESC
   `).all(req.session.userId);
   res.render('job_history', { jobs, user: req.session });
+});
+
+// ---------------------------------------------------------------------------
+// Settings — API keys
+// ---------------------------------------------------------------------------
+app.get('/settings/api-keys', requireAuth, (req, res) => {
+  const keys = db.prepare(
+    'SELECT id, key, label, created_at FROM api_keys WHERE user_id = ? AND revoked = 0 ORDER BY created_at DESC'
+  ).all(req.session.userId);
+  res.render('api_keys', { keys, user: req.session, newKey: null, message: null });
+});
+
+app.post('/settings/api-keys', requireAuth, (req, res) => {
+  const label = (req.body.label || '').trim().substring(0, 64) || null;
+  const key   = `if_${uuidv4().replace(/-/g, '')}`;
+  db.prepare('INSERT INTO api_keys (user_id, key, label) VALUES (?, ?, ?)').run(req.session.userId, key, label);
+  const keys = db.prepare(
+    'SELECT id, key, label, created_at FROM api_keys WHERE user_id = ? AND revoked = 0 ORDER BY created_at DESC'
+  ).all(req.session.userId);
+  res.render('api_keys', { keys, user: req.session, newKey: key, message: null });
+});
+
+app.post('/settings/api-keys/:id/revoke', requireAuth, (req, res) => {
+  db.prepare('UPDATE api_keys SET revoked = 1 WHERE id = ? AND user_id = ?')
+    .run(req.params.id, req.session.userId);
+  res.redirect('/settings/api-keys');
+});
+
+// ---------------------------------------------------------------------------
+// Programmatic API
+// ---------------------------------------------------------------------------
+const apiAuth = requireApiKey(db);
+
+app.post('/api/upload', apiAuth, (req, res) => {
+  upload.single('image')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message });
+    if (!req.file) return res.status(400).json({ error: 'No file provided' });
+    const info = db.prepare(
+      'INSERT INTO images (user_id, filename, original_name, size) VALUES (?, ?, ?, ?)'
+    ).run(req.apiUser.user_id, req.file.filename, req.file.originalname, req.file.size);
+    res.status(201).json({
+      id:            info.lastInsertRowid,
+      filename:      req.file.filename,
+      original_name: req.file.originalname,
+      size:          req.file.size
+    });
+  });
+});
+
+app.get('/api/images', apiAuth, (req, res) => {
+  const images = db.prepare(
+    'SELECT id, filename, original_name, size, uploaded_at FROM images WHERE user_id = ? ORDER BY uploaded_at DESC'
+  ).all(req.apiUser.user_id);
+  res.json({ images });
+});
+
+app.delete('/api/image/:id', (req, res) => {
+  const image = db.prepare('SELECT * FROM images WHERE id = ?').get(req.params.id);
+  if (!image) return res.status(404).json({ error: 'Image not found' });
+
+  const filePath = path.join(UPLOAD_DIR, image.filename);
+  if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+
+  const jobs = db.prepare('SELECT output FROM jobs WHERE image_id = ?').all(image.id);
+  for (const job of jobs) {
+    const outPath = path.join(UPLOAD_DIR, job.output);
+    if (fs.existsSync(outPath)) fs.unlinkSync(outPath);
+  }
+
+  db.prepare('DELETE FROM jobs WHERE image_id = ?').run(image.id);
+  db.prepare('DELETE FROM images WHERE id = ?').run(image.id);
+
+  res.json({ success: true });
 });
 
 // ---------------------------------------------------------------------------
